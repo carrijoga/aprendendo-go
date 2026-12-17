@@ -2,88 +2,170 @@ package main
 
 import "fmt"
 
-func (r ResumoFinanceiro) CalcularSaldo() float64 {
-	return r.Receita - r.Despesas
+type ResumoFinanceiro struct {
+	Transacoes []Transacao
 }
 
-func (r ResumoFinanceiro) CalcularReceitaComprometida() (float64, error) {
-	if r.Receita <= 0 {
-		return 0, fmt.Errorf("a receita deve ser maior que zero")
+type Transacao struct {
+	Descricao string
+	Valor     float64
+	Tipo      string // "Receita" ou "Despesa"
+	Categoria string
+}
+
+func (r *ResumoFinanceiro) AdicionarTransacao(t Transacao) error {
+	if t.Descricao == "" {
+		return fmt.Errorf("a descrição da transação é obrigatória")
 	}
 
-	return r.Despesas / r.Receita * 100, nil
+	if t.Categoria == "" {
+		return fmt.Errorf("a categoria da transação é obrigatória")
+	}
+
+	if t.Valor <= 0 {
+		return fmt.Errorf("o valor da transação deve ser maior que zero")
+	}
+
+	if t.Tipo != "Receita" && t.Tipo != "Despesa" {
+		return fmt.Errorf("o tipo da transação deve ser 'Receita' ou 'Despesa'")
+	}
+
+	r.Transacoes = append(r.Transacoes, t)
+	return nil
+}
+
+func (r ResumoFinanceiro) CalcularReceitas() float64 {
+	totalReceitas := 0.0
+
+	for _, t := range r.Transacoes {
+		if t.Tipo == "Receita" {
+			totalReceitas += t.Valor
+		}
+	}
+
+	return totalReceitas
+}
+
+func (r ResumoFinanceiro) CalcularDespesas() float64 {
+	totalDespesas := 0.0
+
+	for _, t := range r.Transacoes {
+		if t.Tipo == "Despesa" {
+			totalDespesas += t.Valor
+		}
+	}
+
+	return totalDespesas
+}
+
+func (r ResumoFinanceiro) CalcularSaldo() float64 {
+	return r.CalcularReceitas() - r.CalcularDespesas()
+}
+
+func (r ResumoFinanceiro) CalcularReceitaComprometida() float64 {
+	totalDespesas := r.CalcularDespesas()
+	totalReceitas := r.CalcularReceitas()
+
+	if totalReceitas == 0 {
+		return 0
+	}
+
+	return (totalDespesas / totalReceitas) * 100
 }
 
 func (r ResumoFinanceiro) ObterStatusFinanceiro() string {
 	saldo := r.CalcularSaldo()
+
 	if saldo > 0 {
 		return "Positivo"
-	}
-
-	if saldo < 0 {
+	} else if saldo < 0 {
 		return "Negativo"
+	} else {
+		return "Neutro"
 	}
-
-	return "Zerado"
 }
 
-func (r *ResumoFinanceiro) AdicionarReceita(novaReceita float64) error {
-	if novaReceita < 0 {
-		return fmt.Errorf("a receita não pode ser negativa")
+func (r ResumoFinanceiro) ObterDespesasPorCategoria() map[string]float64 {
+	categorias := make(map[string]float64)
+
+	for _, t := range r.Transacoes {
+		if t.Tipo == "Despesa" {
+			categorias[t.Categoria] += t.Valor
+		}
 	}
-	r.Receita += novaReceita
 
-	return nil
-}
-
-func (r *ResumoFinanceiro) AdicionarDespesa(novaDespesa float64) error {
-	if novaDespesa < 0 {
-		return fmt.Errorf("a despesa não pode ser negativa")
-	}
-	r.Despesas += novaDespesa
-
-	return nil
-}
-
-type ResumoFinanceiro struct {
-	Receita  float64
-	Despesas float64
+	return categorias
 }
 
 func (r ResumoFinanceiro) ExibirResumo() error {
-	saldo := r.CalcularSaldo()
-	porcentagem, err := r.CalcularReceitaComprometida()
+	fmt.Println("=== Ninho - Resumo financeiro ===\n")
+	fmt.Printf("Total de transações: %d\n", len(r.Transacoes))
 
-	if err != nil {
-		return err
+	fmt.Printf("Receita: %.2f\n", r.CalcularReceitas())
+	fmt.Printf("Despesa: %.2f\n", r.CalcularDespesas())
+	fmt.Printf("Saldo: %.2f\n", r.CalcularSaldo())
+	fmt.Printf("Receita Comprometida: %.2f%%\n", r.CalcularReceitaComprometida())
+	fmt.Printf("Status Financeiro: %s\n", r.ObterStatusFinanceiro())
+
+	despesasPorCategoria := r.ObterDespesasPorCategoria()
+	if len(despesasPorCategoria) > 0 {
+		fmt.Println("=== Despesas por categoria ===")
+		for categoria, valor := range despesasPorCategoria {
+			fmt.Printf("- %s: %.2f\n", categoria, valor)
+		}
+	} else {
+		fmt.Println("Nenhuma despesa registrada.")
 	}
 
-	status := r.ObterStatusFinanceiro()
-
-	fmt.Println("=== Ninho - Resumo financeiro ===")
-
-	fmt.Printf("Receita: R$ %.2f\n", r.Receita)
-	fmt.Printf("Despesas: R$ %.2f\n", r.Despesas)
-	fmt.Printf("Saldo: R$ %.2f\n", saldo)
-	fmt.Printf("Receita comprometida: %.2f%%\n", porcentagem)
-	fmt.Printf("Status: %s\n", status)
 	return nil
 }
 
 func main() {
 	r := ResumoFinanceiro{
-		Receita:  3200,
-		Despesas: 3200,
-	}
-
-	if err := r.AdicionarReceita(0); err != nil {
-		fmt.Println(err)
-		return
-	}
-
-	if err := r.AdicionarDespesa(0); err != nil {
-		fmt.Println(err)
-		return
+		Transacoes: []Transacao{
+			{
+				Descricao: "Salário",
+				Valor:     5000,
+				Tipo:      "Receita",
+				Categoria: "Trabalho",
+			},
+			{
+				Descricao: "Freelance",
+				Valor:     500,
+				Tipo:      "Receita",
+				Categoria: "Trabalho",
+			},
+			{
+				Descricao: "Aluguel",
+				Valor:     1680,
+				Tipo:      "Despesa",
+				Categoria: "Moradia",
+			},
+			{
+				Descricao: "Supermercado",
+				Valor:     600,
+				Tipo:      "Despesa",
+				Categoria: "Alimentação",
+			},
+			{
+				Descricao: "Padaria",
+				Valor:     150,
+				Tipo:      "Despesa",
+				Categoria: "Alimentação",
+			},
+			{
+				Descricao: "Combustível",
+				Valor:     400,
+				Tipo:      "Despesa",
+				Categoria: "Transporte",
+			},
+			{
+				Descricao: "Internet",
+				Valor:     120,
+				Tipo:      "Despesa",
+				Categoria: "Moradia",
+			},
+		},
 	}
 
 	if err := r.ExibirResumo(); err != nil {
