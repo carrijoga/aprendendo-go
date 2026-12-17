@@ -27,12 +27,22 @@ func (r ResumoFinanceiro) ObterStatusFinanceiro() string {
 	return "Zerado"
 }
 
-func (r *ResumoFinanceiro) AdicionarReceita(novaReceita float64) {
+func (r *ResumoFinanceiro) AdicionarReceita(novaReceita float64) error {
+	if novaReceita < 0 {
+		return fmt.Errorf("a receita não pode ser negativa")
+	}
 	r.Receita += novaReceita
+
+	return nil
 }
 
-func (r *ResumoFinanceiro) AdicionarDespesa(novaDespesa float64) {
+func (r *ResumoFinanceiro) AdicionarDespesa(novaDespesa float64) error {
+	if novaDespesa < 0 {
+		return fmt.Errorf("a despesa não pode ser negativa")
+	}
 	r.Despesas += novaDespesa
+
+	return nil
 }
 
 type ResumoFinanceiro struct {
@@ -40,16 +50,12 @@ type ResumoFinanceiro struct {
 	Despesas float64
 }
 
-func (r ResumoFinanceiro) ExibirResumo() {
-	r.AdicionarReceita(500)
-	r.AdicionarDespesa(200)
-
+func (r ResumoFinanceiro) ExibirResumo() error {
 	saldo := r.CalcularSaldo()
 	porcentagem, err := r.CalcularReceitaComprometida()
 
 	if err != nil {
-		fmt.Println("Erro ao calcular a receita comprometida:", err)
-		return
+		return err
 	}
 
 	status := r.ObterStatusFinanceiro()
@@ -59,15 +65,29 @@ func (r ResumoFinanceiro) ExibirResumo() {
 	fmt.Printf("Receita: R$ %.2f\n", r.Receita)
 	fmt.Printf("Despesas: R$ %.2f\n", r.Despesas)
 	fmt.Printf("Saldo: R$ %.2f\n", saldo)
-	fmt.Printf("Receita comprometida: %.0f%%\n", porcentagem)
+	fmt.Printf("Receita comprometida: %.2f%%\n", porcentagem)
 	fmt.Printf("Status: %s\n", status)
+	return nil
 }
 
 func main() {
 	r := ResumoFinanceiro{
-		Receita:  5000,
+		Receita:  3200,
 		Despesas: 3200,
 	}
 
-	r.ExibirResumo()
+	if err := r.AdicionarReceita(0); err != nil {
+		fmt.Println(err)
+		return
+	}
+
+	if err := r.AdicionarDespesa(0); err != nil {
+		fmt.Println(err)
+		return
+	}
+
+	if err := r.ExibirResumo(); err != nil {
+		fmt.Println(err)
+		return
+	}
 }
