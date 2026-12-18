@@ -3,14 +3,45 @@ package main
 import "fmt"
 
 type ResumoFinanceiro struct {
-	transacoes []Transacao
+	repository TransacaoRepository
 }
+
+type TipoTransacao string
+
+const (
+	Receita TipoTransacao = "Receita"
+	Despesa TipoTransacao = "Despesa"
+)
 
 type Transacao struct {
 	Descricao string
 	Valor     float64
-	Tipo      string // "Receita" ou "Despesa"
+	Tipo      TipoTransacao
 	Categoria string
+}
+
+type TransacaoRepository interface {
+	Adicionar(t Transacao) error
+	Listar() []Transacao
+}
+
+type MemoryRepository struct {
+	transacoes []Transacao
+}
+
+func (m *MemoryRepository) Adicionar(t Transacao) error {
+	m.transacoes = append(m.transacoes, t)
+	return nil
+}
+
+func (m *MemoryRepository) Listar() []Transacao {
+	return m.transacoes
+}
+
+func NewResumoFinanceiro(repository TransacaoRepository) *ResumoFinanceiro {
+	return &ResumoFinanceiro{
+		repository: repository,
+	}
 }
 
 func (r *ResumoFinanceiro) AdicionarTransacao(t Transacao) error {
@@ -26,19 +57,19 @@ func (r *ResumoFinanceiro) AdicionarTransacao(t Transacao) error {
 		return fmt.Errorf("o valor da transação deve ser maior que zero")
 	}
 
-	if t.Tipo != "Receita" && t.Tipo != "Despesa" {
+	if t.Tipo != Receita && t.Tipo != Despesa {
 		return fmt.Errorf("o tipo da transação deve ser 'Receita' ou 'Despesa'")
 	}
 
-	r.transacoes = append(r.transacoes, t)
+	r.repository.Adicionar(t)
 	return nil
 }
 
 func (r ResumoFinanceiro) CalcularReceitas() float64 {
 	totalReceitas := 0.0
 
-	for _, t := range r.transacoes {
-		if t.Tipo == "Receita" {
+	for _, t := range r.repository.Listar() {
+		if t.Tipo == Receita {
 			totalReceitas += t.Valor
 		}
 	}
@@ -49,8 +80,8 @@ func (r ResumoFinanceiro) CalcularReceitas() float64 {
 func (r ResumoFinanceiro) CalcularDespesas() float64 {
 	totalDespesas := 0.0
 
-	for _, t := range r.transacoes {
-		if t.Tipo == "Despesa" {
+	for _, t := range r.repository.Listar() {
+		if t.Tipo == Despesa {
 			totalDespesas += t.Valor
 		}
 	}
@@ -87,8 +118,8 @@ func (r ResumoFinanceiro) ObterStatusFinanceiro() string {
 func (r ResumoFinanceiro) ObterDespesasPorCategoria() map[string]float64 {
 	categorias := make(map[string]float64)
 
-	for _, t := range r.transacoes {
-		if t.Tipo == "Despesa" {
+	for _, t := range r.repository.Listar() {
+		if t.Tipo == Despesa {
 			categorias[t.Categoria] += t.Valor
 		}
 	}
@@ -98,7 +129,7 @@ func (r ResumoFinanceiro) ObterDespesasPorCategoria() map[string]float64 {
 
 func (r ResumoFinanceiro) ExibirResumo() error {
 	fmt.Println("=== Ninho - Resumo financeiro ===\n")
-	fmt.Printf("Total de transações: %d\n", len(r.transacoes))
+	fmt.Printf("Total de transações: %d\n", len(r.repository.Listar()))
 
 	fmt.Printf("Receita: %.2f\n", r.CalcularReceitas())
 	fmt.Printf("Despesa: %.2f\n", r.CalcularDespesas())
@@ -108,11 +139,11 @@ func (r ResumoFinanceiro) ExibirResumo() error {
 		return err
 	}
 	fmt.Printf("Receita Comprometida: %.2f%%\n", receitaComprometida)
-	fmt.Printf("Status Financeiro: %s\n", r.ObterStatusFinanceiro())
+	fmt.Printf("Status Financeiro: %s\n\n", r.ObterStatusFinanceiro())
 
 	despesasPorCategoria := r.ObterDespesasPorCategoria()
 	if len(despesasPorCategoria) > 0 {
-		fmt.Println("=== Despesas por categoria ===")
+		fmt.Println("=== Despesas por categoria ===\n")
 		for categoria, valor := range despesasPorCategoria {
 			fmt.Printf("- %s: %.2f\n", categoria, valor)
 		}
@@ -124,26 +155,28 @@ func (r ResumoFinanceiro) ExibirResumo() error {
 }
 
 func main() {
+	repository := &MemoryRepository{}
+
+	resumo := NewResumoFinanceiro(repository)
+
 	transacoes := []Transacao{
-		{Descricao: "Salário", Valor: 5000, Tipo: "Receita", Categoria: "Trabalho"},
-		{Descricao: "Freelance", Valor: 500, Tipo: "Receita", Categoria: "Trabalho"},
-		{Descricao: "Aluguel", Valor: 1680, Tipo: "Despesa", Categoria: "Trabalho"},
-		{Descricao: "Supermercado", Valor: 600, Tipo: "Despesa", Categoria: "Alimentação"},
-		{Descricao: "Padaria", Valor: 150, Tipo: "Despesa", Categoria: "Alimentação"},
-		{Descricao: "Combustível", Valor: 400, Tipo: "Despesa", Categoria: "Transporte"},
-		{Descricao: "Internet", Valor: 120, Tipo: "Despesa", Categoria: "Moradia"},
+		{Descricao: "Salário", Valor: 5000, Tipo: Receita, Categoria: "Trabalho"},
+		{Descricao: "Freelance", Valor: 500, Tipo: Receita, Categoria: "Trabalho"},
+		{Descricao: "Aluguel", Valor: 1680, Tipo: Despesa, Categoria: "Trabalho"},
+		{Descricao: "Supermercado", Valor: 600, Tipo: Despesa, Categoria: "Alimentação"},
+		{Descricao: "Padaria", Valor: 150, Tipo: Despesa, Categoria: "Alimentação"},
+		{Descricao: "Combustível", Valor: 400, Tipo: Despesa, Categoria: "Transporte"},
+		{Descricao: "Internet", Valor: 120, Tipo: Despesa, Categoria: "Moradia"},
 	}
 
-	var r ResumoFinanceiro
-
 	for _, t := range transacoes {
-		if err := r.AdicionarTransacao(t); err != nil {
+		if err := resumo.AdicionarTransacao(t); err != nil {
 			fmt.Println(err)
 			return
 		}
 	}
 
-	if err := r.ExibirResumo(); err != nil {
+	if err := resumo.ExibirResumo(); err != nil {
 		fmt.Println(err)
 		return
 	}
